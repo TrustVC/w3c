@@ -32,7 +32,7 @@ describe('StatusList', () => {
     const statusList = await StatusList.decode({
       encodedList: 'uH4sIAAAAAAAAA-3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAIC3AYbSVKsAQAAA',
     });
-    expect(statusList.length).toEqual(131072);
+    expect(statusList).toHaveLength(131072);
     expect(statusList.getStatus(0)).toEqual(false);
     expect(statusList.getStatus(131071)).toEqual(false);
   });

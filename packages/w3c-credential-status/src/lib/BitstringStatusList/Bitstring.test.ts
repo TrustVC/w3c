@@ -45,7 +45,7 @@ describe('Bitstring', () => {
       encoded: 'uH4sIAAAAAAAAA3NgAAD6XaCxAgAAAA',
     });
     const bitstring = new Bitstring({ buffer: decodedBitstring });
-    expect(bitstring.length).toEqual(16);
+    expect(bitstring).toHaveLength(16);
     expect(bitstring.get(0)).toEqual(false);
     expect(bitstring.get(1)).toEqual(true);
   });
