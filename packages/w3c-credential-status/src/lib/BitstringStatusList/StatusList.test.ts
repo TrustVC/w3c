@@ -19,7 +19,55 @@ describe('StatusList', () => {
   it('should encode', async () => {
     const statusList = new StatusList({ length: 10 });
     statusList.setStatus(1, true);
-    expect(await statusList.encode()).toEqual('H4sIAAAAAAAAA3NgAAD6XaCxAgAAAA');
+    expect(await statusList.encode()).toEqual('uH4sIAAAAAAAAA3NgAAD6XaCxAgAAAA');
+  });
+
+  it('should encode a StatusList2021 list without the multibase prefix', async () => {
+    const statusList = new StatusList({ length: 10 });
+    statusList.setStatus(1, true);
+    expect(await statusList.encode('StatusList2021Credential')).toEqual(
+      'H4sIAAAAAAAAA3NgAAD6XaCxAgAAAA',
+    );
+  });
+
+  it.each([
+    // W3C Bitstring Status List v1.0 — §2.2 BitstringStatusListCredential, Example 3
+    // https://www.w3.org/TR/vc-bitstring-status-list/
+    [
+      'BitstringStatusListCredential',
+      'uH4sIAAAAAAAAA-3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAIC3AYbSVKsAQAAA',
+    ],
+    // W3C CCG Status List 2021 Final Report — §2.2 StatusList2021Credential, Example 2
+    // https://www.w3.org/community/reports/credentials/CG-FINAL-vc-status-list-2021-20230102/
+    [
+      'StatusList2021Credential',
+      'H4sIAAAAAAAAA-3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAIC3AYbSVKsAQAAA',
+    ],
+  ] as const)(
+    'should encode an empty 131072-entry %s list exactly as its spec example',
+    async (type, expected) => {
+      const statusList = new StatusList({ length: 131072 });
+      expect(await statusList.encode(type)).toEqual(expected);
+    },
+  );
+
+  it.each([
+    ['BitstringStatusListCredential', 'uH4sI'],
+    ['StatusList2021Credential', 'H4sI'],
+  ] as const)('should round-trip a 131072-entry %s list', async (type, expectedStart) => {
+    const statusList = new StatusList({ length: 131072 });
+    statusList.setStatus(42, true);
+    statusList.setStatus(131071, true);
+
+    const encodedList = await statusList.encode(type);
+    expect(encodedList.startsWith(expectedStart)).toBe(true);
+
+    const decoded = await StatusList.decode({ encodedList });
+    expect(decoded).toHaveLength(131072);
+    expect(decoded.getStatus(41)).toBe(false);
+    expect(decoded.getStatus(42)).toBe(true);
+    expect(decoded.getStatus(131070)).toBe(false);
+    expect(decoded.getStatus(131071)).toBe(true);
   });
 
   it('should decode', async () => {

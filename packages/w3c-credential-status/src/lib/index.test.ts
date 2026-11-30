@@ -177,5 +177,40 @@ describe('w3c-credential-status', () => {
         ),
       ).rejects.toThrowError('Unsupported type: unsupported');
     });
+
+    describe('encodedList multibase prefix', () => {
+      const BARE = 'H4sIAAAAAAAAA3NgAAD6XaCxAgAAAA';
+      const MULTIBASE = 'uH4sIAAAAAAAAA3NgAAD6XaCxAgAAAA';
+
+      it.each([
+        ['BitstringStatusListCredential', 'BitstringStatusList', BARE, MULTIBASE],
+        ['BitstringStatusListCredential', 'BitstringStatusList', MULTIBASE, MULTIBASE],
+        ['StatusList2021Credential', 'StatusList2021', MULTIBASE, BARE],
+        ['StatusList2021Credential', 'StatusList2021', BARE, BARE],
+        // a leading 'u' is only stripped when a base64url GZIP stream follows it
+        ['StatusList2021Credential', 'StatusList2021', 'uencodedList', 'uencodedList'],
+        ['StatusList2021Credential', 'StatusList2021', `uu${BARE}`, `uu${BARE}`],
+      ] as const)(
+        'should write the %s encodedList in its spec format (%s, %s → %s)',
+        async (type, subjectType, encodedList, expected) => {
+          const credentialSubject = {
+            id: 'https://example.com/credentials/status/3#list',
+            type: subjectType,
+            statusPurpose: 'revocation' as const,
+            encodedList,
+          };
+
+          const payload = await createCredentialStatusPayload(
+            { credentialSubject },
+            ECDSA_SD_KEY_PAIR,
+            type,
+            'ecdsa-sd-2023',
+          );
+
+          expect(payload.credentialSubject.encodedList).toEqual(expected);
+          expect(credentialSubject.encodedList).toEqual(encodedList);
+        },
+      );
+    });
   });
 });

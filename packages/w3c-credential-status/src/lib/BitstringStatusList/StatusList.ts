@@ -3,7 +3,7 @@
  * Implementing @digitalbazaar/vc-bitstring-status-list
  */
 import { Bitstring } from './Bitstring';
-import { BitstringStatusListOption } from './types';
+import { BitstringStatusListOption, VCCredentialStatusType } from './types';
 
 export class StatusList {
   bitstring: Bitstring;
@@ -25,8 +25,17 @@ export class StatusList {
     return this.bitstring.get(index);
   }
 
-  async encode(): Promise<string> {
-    return await this.bitstring.encodeBits();
+  /**
+   * Encodes the status list as an `encodedList` value in the format the credential type requires.
+   * - BitstringStatusListCredential (default): multibase base64url, prefixed with 'u'
+   *   (Bitstring Status List v1.0 §2.2).
+   * - StatusList2021Credential: base64url without a prefix (Status List 2021 §2.2).
+   * @param {VCCredentialStatusType} type - The type of the credential status VC.
+   * @returns {Promise<string>} The encoded list.
+   */
+  async encode(type: VCCredentialStatusType = 'BitstringStatusListCredential'): Promise<string> {
+    const encodedBits = await this.bitstring.encodeBits();
+    return type === 'StatusList2021Credential' ? encodedBits : `u${encodedBits}`;
   }
 
   static async decode({ encodedList }: { encodedList: string }): Promise<StatusList> {
