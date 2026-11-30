@@ -27,6 +27,16 @@ describe('StatusList', () => {
     expect(statusList.getStatus(1)).toEqual(true);
   });
 
+  it('should decode the W3C Bitstring Status List v1.0 example encodedList (multibase u-prefixed)', async () => {
+    // https://www.w3.org/TR/vc-bitstring-status-list/ — §2.2 BitstringStatusListCredential, Example 3
+    const statusList = await StatusList.decode({
+      encodedList: 'uH4sIAAAAAAAAA-3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAIC3AYbSVKsAQAAA',
+    });
+    expect(statusList.length).toEqual(131072);
+    expect(statusList.getStatus(0)).toEqual(false);
+    expect(statusList.getStatus(131071)).toEqual(false);
+  });
+
   it('should encode and decode', async () => {
     const statusList = new StatusList({ length: 10 });
     expect(statusList.getStatus(1)).toEqual(false);

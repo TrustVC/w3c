@@ -40,6 +40,16 @@ describe('Bitstring', () => {
     expect(bitstring.get(1)).toEqual(true);
   });
 
+  it('should decode a multibase base64url (u-prefixed) encoded bitstring', async () => {
+    const decodedBitstring = await Bitstring.decodeBits({
+      encoded: 'uH4sIAAAAAAAAA3NgAAD6XaCxAgAAAA',
+    });
+    const bitstring = new Bitstring({ buffer: decodedBitstring });
+    expect(bitstring.length).toEqual(16);
+    expect(bitstring.get(0)).toEqual(false);
+    expect(bitstring.get(1)).toEqual(true);
+  });
+
   it('should compress and uncompress', async () => {
     const bitstring = new Bitstring({ length: 10 });
     bitstring.set(1, true);

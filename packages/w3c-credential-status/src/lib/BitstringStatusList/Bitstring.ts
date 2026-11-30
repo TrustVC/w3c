@@ -99,7 +99,11 @@ export class Bitstring {
     const base64url = await import('base64url-universal');
 
     assert.isString(encoded, 'encoded');
-    return ungzip(base64url.decode(encoded));
+    // Bitstring Status List v1.0 requires a multibase base64url (no padding) `encodedList`,
+    // i.e. prefixed with 'u'. Unprefixed gzip output always starts with 'H4s' (0x1f8b), so a
+    // leading 'u' can only be the multibase prefix and legacy unprefixed lists still decode.
+    const unprefixed = encoded.startsWith('u') ? encoded.slice(1) : encoded;
+    return ungzip(base64url.decode(unprefixed));
   }
 
   async compressBits(): Promise<Uint8Array> {
