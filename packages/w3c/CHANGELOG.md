@@ -1,3 +1,10 @@
+## [2.6.1](https://github.com/TrustVC/w3c/compare/@trustvc/w3c@2.6.0...@trustvc/w3c@2.6.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **w3c-credential-status:** decode multibase u-prefixed encodedList ([#116](https://github.com/TrustVC/w3c/issues/116)) ([75b352e](https://github.com/TrustVC/w3c/commit/75b352ee3659fa5083403451c3c3f85397919b0c)), closes [#114](https://github.com/TrustVC/w3c/issues/114) [#117](https://github.com/TrustVC/w3c/issues/117) [#114](https://github.com/TrustVC/w3c/issues/114)
+
 # [2.6.0](https://github.com/TrustVC/w3c/compare/@trustvc/w3c@2.5.0...@trustvc/w3c@2.6.0) (2026-10-22)
 
 
