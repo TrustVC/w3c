@@ -142,8 +142,20 @@ Once you have made updates to the status list, you need to encode it for further
 
 ```typescript
 // Encode the updated status list
-const encodedList = await credentialStatus.encode();
+const encodedList = await credentialStatus.encode(); // BitstringStatusListCredential (default)
+const encodedList2021 = await credentialStatus.encode('StatusList2021Credential'); // legacy v1.1
 ```
+
+`encode()` returns the GZIP-compressed bitstring in the format its credential type requires:
+
+| Credential type                           | `encodedList` format                                                                                                                        | Example  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `BitstringStatusListCredential` (default) | Multibase base64url, starting with the prefix `u` ([Bitstring Status List v1.0](https://www.w3.org/TR/vc-bitstring-status-list/) §2.2)      | `uH4sI…` |
+| `StatusList2021Credential`                | base64url with no prefix ([Status List 2021](https://www.w3.org/community/reports/credentials/CG-FINAL-vc-status-list-2021-20230102/) §2.2) | `H4sI…`  |
+
+`createCredentialStatusPayload` also writes `encodedList` in the right format for the `type` you pass, so a list encoded for one type can be reused for the other. `StatusList.decode` reads both formats.
+
+> **Compatibility:** verifiers using `@trustvc/w3c-credential-status` 2.6.0 or earlier cannot decode `u`-prefixed lists, so they can't read `BitstringStatusListCredential` lists issued or updated with this version. Upgrade your verifiers first. `StatusList2021Credential` lists are unaffected.
 
 #### Step 6 - Create and sign the Credential Status Payload
 
@@ -446,9 +458,9 @@ const signedCredentialStatusVC = signed;
 >
 > `getStatus(index: number): boolean`
 >
-> `encode(): Promise<string>`
+> `encode(type?: VCCredentialStatusType): Promise<string>`: returns the GZIP-compressed bitstring in the format the credential type requires. That is multibase base64url prefixed with `u` for `BitstringStatusListCredential` (the default), and base64url with no prefix for `StatusList2021Credential`.
 >
-> `static decode({ encodedList }: { encodedList: string }): Promise<StatusList>`
+> `static decode({ encodedList }: { encodedList: string }): Promise<StatusList>`: accepts both the multibase form (`u…`) and the unprefixed form (`H4sI…`) produced by older versions.
 
 ### Types
 

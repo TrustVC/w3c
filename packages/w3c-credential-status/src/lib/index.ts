@@ -23,6 +23,25 @@ import {
   getValidFromDateFromCredentialStatusVC,
 } from './utils';
 
+// base64url of the GZIP header (1f 8b 08): every encoded status list starts with it.
+const GZIP_BASE64URL_HEADER = 'H4sI';
+const MULTIBASE_BASE64URL_PREFIX = 'u';
+
+/**
+ * Writes an encodedList in the format its credential type requires:
+ * - BitstringStatusListCredential: multibase base64url, prefixed with 'u' (Bitstring Status List v1.0 §2.2).
+ * - StatusList2021Credential: base64url without a prefix (Status List 2021 §2.2).
+ * Values that are not a base64url GZIP stream are returned unchanged.
+ */
+const formatEncodedList = (encodedList: string, type: VCCredentialStatusType): string => {
+  if (typeof encodedList !== 'string') return encodedList;
+  const unprefixed = encodedList.startsWith(MULTIBASE_BASE64URL_PREFIX + GZIP_BASE64URL_HEADER)
+    ? encodedList.slice(MULTIBASE_BASE64URL_PREFIX.length)
+    : encodedList;
+  if (!unprefixed.startsWith(GZIP_BASE64URL_HEADER)) return encodedList;
+  return type === 'StatusList2021Credential' ? unprefixed : MULTIBASE_BASE64URL_PREFIX + unprefixed;
+};
+
 export const VCCredentialStatusTypeToVCCredentialSubjectType: Record<
   VCCredentialStatusType,
   VCBitstringCredentialSubjectType
@@ -93,7 +112,10 @@ export const createCredentialStatusPayload = async (
             issuanceDate: new Date().toISOString(),
             validFrom,
           }),
-      credentialSubject,
+      credentialSubject: {
+        ...credentialSubject,
+        encodedList: formatEncodedList(credentialSubject.encodedList, type),
+      },
     };
 
     return vc;
