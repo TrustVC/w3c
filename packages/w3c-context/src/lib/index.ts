@@ -11,6 +11,7 @@ import bolcContext from '../context/bill-of-lading-carrier.json';
 import cooContext from '../context/coo.json';
 import credentialsV1 from '../context/credentials-v1.json';
 import credentialsV2 from '../context/credentials-v2.json';
+import credentialsStatusV1 from '../context/credentials-status-v1.json';
 import dataIntegrityV2 from '../context/data-integrity-v2.json';
 import didV1 from '../context/did-v1.json';
 import invoiceContext from '../context/invoice.json';
@@ -36,6 +37,7 @@ export const BLS12381_2020_V1_URL = 'https://w3id.org/security/suites/bls12381-2
 export const JWS_V1_URL = 'https://w3id.org/security/suites/jws-2020/v1';
 export const MULTIKEY_V1_URL = 'https://w3id.org/security/multikey/v1';
 export const STATUS_LIST_2021_CREDENTIAL_URL = 'https://w3id.org/vc/status-list/2021/v1';
+export const BITSTRING_STATUS_LIST_V1_URL = 'https://www.w3.org/ns/credentials/status/v1';
 
 export const TR_CONTEXT_URL = 'https://trustvc.io/context/transferable-records-context.json';
 export const OBLIGATION_RECORDS_CONTEXT_URL =
@@ -66,6 +68,7 @@ export const contexts: { [key: string]: Document } = {
   [JWS_V1_URL]: jwsV1,
   [MULTIKEY_V1_URL]: multikeyV1,
   [STATUS_LIST_2021_CREDENTIAL_URL]: statusList2021V1,
+  [BITSTRING_STATUS_LIST_V1_URL]: credentialsStatusV1,
 };
 
 export const trContexts: { [key: string]: Document } = {
