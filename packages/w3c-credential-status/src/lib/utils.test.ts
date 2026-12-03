@@ -175,7 +175,7 @@ describe('utils.ts', () => {
 
     it('should throw an error if the VC is not found', async () => {
       expect(
-        fetchCredentialStatusVC('https://trustvc.github.io/did/credentials/statuslist/3'),
+        fetchCredentialStatusVC('https://trustvc.github.io/did/credentials/statuslist/30202'),
       ).rejects.toThrowError('Credential Status VC not found');
     });
 
