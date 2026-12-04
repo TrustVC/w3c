@@ -1,3 +1,10 @@
+## [2.6.1](https://github.com/TrustVC/w3c/compare/@trustvc/w3c-context@2.6.0...@trustvc/w3c-context@2.6.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **w3c-context:** update bundled credentials/v2 context to W3C Recommendation ([#118](https://github.com/TrustVC/w3c/issues/118)) ([784edac](https://github.com/TrustVC/w3c/commit/784edac5780106915f93209f8ce30cdc4c4047ee)), closes [#115](https://github.com/TrustVC/w3c/issues/115) [#115](https://github.com/TrustVC/w3c/issues/115)
+
 # [2.6.0](https://github.com/TrustVC/w3c/compare/@trustvc/w3c-context@2.5.0...@trustvc/w3c-context@2.6.0) (2026-10-22)
 
 
