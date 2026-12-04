@@ -20,6 +20,7 @@ FILES=(
   "bill-of-lading.json"
   "bill-of-lading-carrier.json"
   "coo.json"
+  "credentials-status-v1.json"
   "invoice.json"
   "obligation-records-context.json"
   "opencerts-demo-context.json"

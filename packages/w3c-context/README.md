@@ -62,6 +62,7 @@ The package includes the following pre-cached contexts:
 - `https://www.w3.org/2018/credentials/v1` - Verifiable Credentials v1
 - `https://www.w3.org/ns/credentials/v2` - Verifiable Credentials v2
 - `https://w3id.org/vc/status-list/2021/v1` - Status List 2021 v1
+- `https://www.w3.org/ns/credentials/status/v1` - Bitstring Status List v1
 
 #### Cryptographic Suite Contexts
 
