@@ -461,6 +461,16 @@ describe('W3C Verifiable Credentials', () => {
           expect(signedCredential.signed).toBeUndefined();
           expect(signedCredential.error).toBe('"unsupported-suite" is not supported.');
         });
+
+        it('should reject a credential whose id is explicitly null', async () => {
+          const testCredential = { ...credential, [dateField]: dateValue, id: null } as any;
+
+          const signedCredential = await signCredential(testCredential, keyPair, cryptosuite);
+          expect(signedCredential.signed).toBeUndefined();
+          expect(signedCredential.error).toBe(
+            '"id" must be a single URL string; null is not allowed.',
+          );
+        });
       },
     );
   });
