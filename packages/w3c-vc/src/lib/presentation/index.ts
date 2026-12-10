@@ -856,7 +856,7 @@ const verifyHolderProof = async (
     };
   }
 
-  const runVerify = async (purpose: unknown) =>
+  const runVerify = (purpose: unknown) =>
     jsonldSignatures.verify(presentation, {
       suite: new DataIntegrityProof({ cryptosuite: ecdsaRdfc2019Cryptosuite.cryptosuite }),
       purpose,

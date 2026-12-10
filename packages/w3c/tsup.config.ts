@@ -1,6 +1,4 @@
 import cpy from 'cpy';
-import fs from 'fs';
-import { rimraf } from 'rimraf';
 import { defineConfig } from 'tsup';
 import updateDependenciesToPublishedVersion from '../../scripts/updateDependenciesToPublishedVersion';
 

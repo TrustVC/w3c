@@ -5,7 +5,7 @@ describe('StatusList', () => {
   it('should work', async () => {
     const statusList = new StatusList({ length: 10 });
     expect(statusList.getStatus(1)).toEqual(false);
-    expect(statusList.length).toEqual(10);
+    expect(statusList).toHaveLength(10);
   });
 
   it('should only take length or buffer', () => {
@@ -114,7 +114,7 @@ describe('StatusList', () => {
   });
 
   it('should throw on invalid encodedList', async () => {
-    expect(
+    await expect(
       StatusList.decode({ encodedList: 'invalid' }),
     ).rejects.toThrowErrorMatchingInlineSnapshot(
       `[Error: Could not decode encoded status list; reason: incorrect header check]`,

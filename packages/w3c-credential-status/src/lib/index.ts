@@ -138,7 +138,9 @@ export const isCredentialStatusStatusList = (
   try {
     assertCredentialStatusStatusListType(credentialStatus?.type);
     return true;
-  } catch (err) {
+  } catch {
+    // The assertion throws for any non status-list type; this is a boolean type guard, so a
+    // failed assertion simply means "not a status list".
     return false;
   }
 };

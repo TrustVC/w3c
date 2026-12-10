@@ -5,7 +5,7 @@ describe('Bitstring', () => {
   it('should work', () => {
     const bitstring = new Bitstring({ length: 10 });
     expect(bitstring.get(1)).toEqual(false);
-    expect(bitstring.length).toEqual(10);
+    expect(bitstring).toHaveLength(10);
   });
 
   it('should only take length or buffer', () => {

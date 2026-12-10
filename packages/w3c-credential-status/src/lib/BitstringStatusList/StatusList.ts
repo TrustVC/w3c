@@ -48,7 +48,8 @@ export class StatusList {
       if (e instanceof Error) {
         throw e;
       }
-      throw new Error(`Could not decode encoded status list; reason: ${e}`);
+      const reason = typeof e === 'string' ? e : JSON.stringify(e);
+      throw new Error(`Could not decode encoded status list; reason: ${reason}`, { cause: e });
     }
   }
 }

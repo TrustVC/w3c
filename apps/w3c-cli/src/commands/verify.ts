@@ -12,6 +12,7 @@ import {
 import chalk from 'chalk';
 import inquirer from 'inquirer';
 import { CredentialQuestionType } from '../types';
+import { getErrorMessage } from '../errors';
 import { readJsonFile } from '../utils';
 
 export const command = 'verify';
@@ -37,7 +38,7 @@ export const handler = async () => {
     // Verify the credential
     await verifyCredentialData(credentialData as SignedVerifiableCredential);
   } catch (err: unknown) {
-    console.error(chalk.red(`Error: ${err instanceof Error ? err.message : err}`));
+    console.error(chalk.red(`Error: ${getErrorMessage(err)}`));
   }
 };
 
@@ -48,12 +49,11 @@ export const verifyCredentialData = async (
   const result = await verifyCredential(credentialData);
 
   let credentialStatusResult: CredentialStatusResult[] | undefined;
-  const credentialStatuses = [].concat(credentialData?.credentialStatus) || [];
+  // Normalise single/array/undefined credentialStatus into an array (undefined stays as one entry,
+  // which fails the status-list check below, matching the previous `[].concat(...)` behaviour)
+  const credentialStatuses = [credentialData?.credentialStatus].flat();
 
-  if (
-    credentialStatuses &&
-    credentialStatuses.every((cs: GeneralCredentialStatus) => isCredentialStatusStatusList(cs))
-  ) {
+  if (credentialStatuses.every((cs: GeneralCredentialStatus) => isCredentialStatusStatusList(cs))) {
     credentialStatusResult = await Promise.all(
       credentialStatuses.map((cs: CredentialStatus) => verifyCredentialStatus(cs)),
     );
@@ -70,11 +70,10 @@ export const verifyCredentialData = async (
 
   if (credentialStatusResult) {
     if (credentialStatusResult?.every((r) => 'status' in r)) {
-      console.log(
-        chalk.green(
-          `Credential status verification result: "${credentialStatusResult.map((csr) => `${csr.purpose}:${csr.status}`)}"`,
-        ),
-      );
+      const statuses = credentialStatusResult
+        .map((csr) => csr.purpose + ':' + csr.status)
+        .join(',');
+      console.log(chalk.green(`Credential status verification result: "${statuses}"`));
     } else if (credentialStatusResult?.some((r) => r?.error)) {
       throw new Error(
         `${credentialStatusResult

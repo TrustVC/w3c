@@ -11,6 +11,42 @@ import {
   EcdsaSd2023KeyPair,
 } from './types';
 
+type KeyMaterialField = 'publicKeyBase58' | 'blockchainAccountId' | 'publicKeyMultibase';
+type KeyMaterial = { field: KeyMaterialField; value: string };
+
+const toKeyMaterial = (field: KeyMaterialField, value?: string): KeyMaterial | undefined =>
+  value ? { field, value } : undefined;
+
+/**
+ * Get the key material field and value used to identify the key pair in a verification method.
+ */
+const getKeyMaterial = (keyPair: KeyPair): KeyMaterial | undefined => {
+  switch (keyPair.type) {
+    case VerificationType.Bls12381G2Key2020:
+      return toKeyMaterial('publicKeyBase58', (keyPair as BBSKeyPair).publicKeyBase58);
+    case VerificationType.EcdsaSecp256k1RecoveryMethod2020:
+      return toKeyMaterial('blockchainAccountId', (keyPair as ECDSAKeyPair).blockchainAccountId);
+    case VerificationType.Multikey:
+      return toKeyMaterial(
+        'publicKeyMultibase',
+        (keyPair as Bbs2023KeyPair | EcdsaSd2023KeyPair).publicKeyMultibase,
+      );
+    default:
+      return undefined;
+  }
+};
+
+/**
+ * Append items to the list (creating it if missing), skipping items already present.
+ */
+const appendUnique = <T>(list: T[] | undefined, items: T[]): T[] => {
+  const result = list ?? [];
+  for (const item of items) {
+    if (!result.includes(item)) result.push(item);
+  }
+  return result;
+};
+
 /**
  * Generate well known DID document based on the well known DID document and new key pair.
  *
@@ -29,53 +65,31 @@ export const generateWellKnownDid = ({
     return;
   }
 
+  const keyMaterial = getKeyMaterial(newKeyPair);
+
   // check if KeyPair already exists
   if (
-    wellKnown?.verificationMethod?.find((s) => {
-      return (
-        (newKeyPair.type === VerificationType.Bls12381G2Key2020 &&
-          s?.publicKeyBase58 &&
-          s?.publicKeyBase58 === (newKeyPair as BBSKeyPair)?.publicKeyBase58) ||
-        (newKeyPair.type === VerificationType.EcdsaSecp256k1RecoveryMethod2020 &&
-          s?.blockchainAccountId &&
-          s?.blockchainAccountId === (newKeyPair as ECDSAKeyPair)?.blockchainAccountId) ||
-        (newKeyPair.type === VerificationType.Multikey &&
-          s?.publicKeyMultibase &&
-          s?.publicKeyMultibase ===
-            (newKeyPair as Bbs2023KeyPair | EcdsaSd2023KeyPair)?.publicKeyMultibase)
-      );
-    })
+    keyMaterial &&
+    wellKnown?.verificationMethod?.some((s) => s?.[keyMaterial.field] === keyMaterial.value)
   ) {
     throw new Error('KeyPair already exists');
   }
 
-  if (!wellKnown) {
-    wellKnown = {
-      id: newKeyPair?.controller,
-      [WellKnownEnum.VERIFICATION_METHOD]: [],
-      '@context': ['https://www.w3.org/ns/did/v1'],
-    };
-  }
+  wellKnown ??= {
+    id: newKeyPair?.controller,
+    [WellKnownEnum.VERIFICATION_METHOD]: [],
+    '@context': ['https://www.w3.org/ns/did/v1'],
+  };
 
   // id
-  if (!wellKnown.id) {
-    wellKnown.id = newKeyPair.controller;
-  }
+  wellKnown.id ||= newKeyPair.controller;
 
   // Context
-  const context = ['https://www.w3.org/ns/did/v1', VerificationContext[newKeyPair.type]];
-  if (!wellKnown['@context']) {
-    wellKnown['@context'] = context;
-  } else {
-    if (typeof wellKnown['@context'] === 'string') {
-      wellKnown['@context'] = [wellKnown['@context']];
-    }
-    for (const c of context) {
-      if (!wellKnown['@context'].includes(c)) {
-        wellKnown['@context'].push(c);
-      }
-    }
-  }
+  const existingContext = wellKnown['@context'];
+  wellKnown['@context'] = appendUnique(
+    typeof existingContext === 'string' ? [existingContext] : existingContext,
+    ['https://www.w3.org/ns/did/v1', VerificationContext[newKeyPair.type]],
+  );
 
   // Verification Method
   const newVerificationMethod: VerificationMethod = {
@@ -83,43 +97,20 @@ export const generateWellKnownDid = ({
     id: newKeyPair.id,
     controller: newKeyPair.controller,
   };
-
-  if (
-    newKeyPair.type === VerificationType.Bls12381G2Key2020 &&
-    (newKeyPair as BBSKeyPair).publicKeyBase58
-  ) {
-    newVerificationMethod.publicKeyBase58 = (newKeyPair as BBSKeyPair).publicKeyBase58;
-  } else if (
-    newKeyPair.type === VerificationType.EcdsaSecp256k1RecoveryMethod2020 &&
-    (newKeyPair as ECDSAKeyPair).blockchainAccountId
-  ) {
-    newVerificationMethod.blockchainAccountId = (newKeyPair as ECDSAKeyPair).blockchainAccountId;
-  } else if (
-    newKeyPair.type === VerificationType.Multikey &&
-    (newKeyPair as Bbs2023KeyPair | EcdsaSd2023KeyPair).publicKeyMultibase
-  ) {
-    newVerificationMethod.publicKeyMultibase = (
-      newKeyPair as Bbs2023KeyPair | EcdsaSd2023KeyPair
-    ).publicKeyMultibase;
+  if (keyMaterial) {
+    newVerificationMethod[keyMaterial.field] = keyMaterial.value;
   }
 
-  if (!wellKnown[WellKnownEnum.VERIFICATION_METHOD]) {
-    wellKnown[WellKnownEnum.VERIFICATION_METHOD] = [newVerificationMethod];
-  } else if (
-    !wellKnown[WellKnownEnum.VERIFICATION_METHOD]?.find((s) => s?.id === newVerificationMethod?.id)
-  ) {
-    wellKnown[WellKnownEnum.VERIFICATION_METHOD].push(newVerificationMethod);
-  } else {
+  const verificationMethods = wellKnown[WellKnownEnum.VERIFICATION_METHOD];
+  if (verificationMethods?.some((s) => s?.id === newVerificationMethod.id)) {
     throw new Error('Key already exists');
   }
+  wellKnown[WellKnownEnum.VERIFICATION_METHOD] = appendUnique(verificationMethods, [
+    newVerificationMethod,
+  ]);
 
   for (const type of WellKnownAttribute) {
-    if (!wellKnown[type]) {
-      wellKnown[type] = [newVerificationMethod?.id];
-    } else {
-      if (!wellKnown[type]?.includes(newVerificationMethod?.id))
-        wellKnown[type].push(newVerificationMethod?.id);
-    }
+    wellKnown[type] = appendUnique(wellKnown[type], [newVerificationMethod.id]);
   }
 
   return wellKnown;
@@ -147,7 +138,7 @@ export const nextKeyId = (wellKnown: DidWellKnownDocument): number => {
     .filter((s) => s !== null && s !== undefined); // Remove null/undefined values
 
   // filter out the non-numeric values and convert to number
-  const keyIdNumbersFiltered = keyIdNumbers.filter((s) => !isNaN(Number(s))).map((s) => Number(s));
+  const keyIdNumbersFiltered = keyIdNumbers.map(Number).filter((n) => !Number.isNaN(n));
 
   // get the max number
   if (keyIdNumbersFiltered.length === 0) return 1;

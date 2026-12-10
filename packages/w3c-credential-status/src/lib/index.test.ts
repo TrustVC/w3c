@@ -167,7 +167,7 @@ describe('w3c-credential-status', () => {
     });
 
     it('should return an error if type is not supported', async () => {
-      expect(
+      await expect(
         createCredentialStatusPayload(
           {
             id: 'https://example.com/credentials/3732',

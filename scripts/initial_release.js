@@ -53,9 +53,9 @@ const chalk = require('chalk');
     verbose: options.verbose,
     specifier: options.forceUpgradeTo,
 
-    gitCommit: !options.dryRun && false,
-    stageChanges: !options.dryRun && true,
-    gitTag: !options.dryRun && false,
+    gitCommit: false,
+    stageChanges: !options.dryRun,
+    gitTag: false,
     generatorOptionsOverrides: {
       currentVersionResolver: 'git-tag',
       specifierSource: 'conventional-commits',
@@ -77,9 +77,9 @@ const chalk = require('chalk');
     versionData: projectsVersionData,
     dryRun: options.dryRun,
     verbose: options.verbose,
-    gitCommit: !options.dryRun && true,
-    gitTag: !options.dryRun && true,
-    stageChanges: !options.dryRun && true,
+    gitCommit: !options.dryRun,
+    gitTag: !options.dryRun,
+    stageChanges: !options.dryRun,
     createRelease: false,
   });
 

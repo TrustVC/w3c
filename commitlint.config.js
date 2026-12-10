@@ -1,5 +1,3 @@
-const regex = new RegExp(/^chore\(release\): /g);
-
 module.exports = {
   extends: ['@commitlint/config-conventional', '@commitlint/config-nx-scopes'],
 
@@ -12,5 +10,5 @@ module.exports = {
       return [2, 'always', projects];
     },
   },
-  ignores: [(message) => regex.test(message)],
+  ignores: [(message) => message.startsWith('chore(release): ')],
 };

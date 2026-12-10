@@ -174,13 +174,13 @@ describe('utils.ts', () => {
     });
 
     it('should throw an error if the VC is not found', async () => {
-      expect(
+      await expect(
         fetchCredentialStatusVC('https://trustvc.github.io/did/credentials/statuslist/30202'),
       ).rejects.toThrowError('Credential Status VC not found');
     });
 
     it('should throw an error if it not a valid url', async () => {
-      expect(fetchCredentialStatusVC('invalid')).rejects.toThrowError(
+      await expect(fetchCredentialStatusVC('invalid')).rejects.toThrowError(
         'Invalid statusListCredential: "invalid"',
       );
     });

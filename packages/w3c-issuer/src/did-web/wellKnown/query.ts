@@ -4,7 +4,7 @@ import { getDomain } from '../../lib';
 import { buildDidKeyDocument, isDidKey, parseDidKey } from '../../did-key';
 import { DidWellKnownDocument, QueryDidDocument, QueryDidDocumentOption } from './types';
 
-const SUPPORTED_CONTENT_TYPES = ['application/did+json', 'application/did+ld+json'];
+const SUPPORTED_CONTENT_TYPES = new Set(['application/did+json', 'application/did+ld+json']);
 const getResolver = (): Resolver => {
   return new Resolver({
     ...webGetResolver(),
@@ -45,7 +45,7 @@ export const queryDidDocument = async ({
     domainHostname = domainHostname.replace(/\/.well-known\/did.json$/, '');
     domainHostname = domainHostname.replace(/\/did.json$/, '');
 
-    did = `did:web:${domainHostname?.replace(/\//g, ':')}`;
+    did = `did:web:${domainHostname?.replaceAll('/', ':')}`;
   }
 
   const resolver = new Resolver({
@@ -95,7 +95,7 @@ export const resolveRepresentation = async (
 ) => {
   const { accept } = resolutionOptions || {};
 
-  if (accept && !SUPPORTED_CONTENT_TYPES.includes(accept)) {
+  if (accept && !SUPPORTED_CONTENT_TYPES.has(accept)) {
     return {
       didResolutionMetadata: {
         error: 'representationNotSupported',
@@ -142,7 +142,7 @@ export const dereference = async (did: string, dereferenceOptions?: DIDResolutio
   const { accept } = dereferenceOptions || {};
 
   const isInvalidRequest =
-    (accept && !SUPPORTED_CONTENT_TYPES.includes(accept)) || did.includes('?') || did.includes('/');
+    (accept && !SUPPORTED_CONTENT_TYPES.has(accept)) || did.includes('?') || did.includes('/');
 
   if (isInvalidRequest) {
     return {

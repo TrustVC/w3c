@@ -17,7 +17,8 @@ import {
   PrivateKeyPair,
   VerificationType,
 } from '@trustvc/w3c-issuer';
-import { createHash } from 'crypto';
+import { sha256 } from '@noble/hashes/sha2';
+import { bytesToHex } from '@noble/hashes/utils';
 import * as jsonld from 'jsonld';
 import { v7 as uuidv7 } from 'uuid';
 import { assertCredentialStatuses } from '../sign/credentialStatus';
@@ -98,12 +99,13 @@ const mustHaveType = [
 // Regular expression to validate date-time format according to XML schema.
 // Z and T must be uppercase
 // @see https://www.w3.org/TR/xmlschema11-2/#dateTime
+// Anchored (^...$) with an escaped fractional-seconds dot to avoid super-linear backtracking.
 const dateRegex = new RegExp(
-  '-?([1-9][0-9]{3,}|0[0-9]{3})' +
-    '-(0[1-9]|1[0-2])' +
-    '-(0[1-9]|[12][0-9]|3[01])' +
-    'T(([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](.[0-9]+)?|(24:00:00(.0+)?))' +
-    '(Z|(\\+|-)((0[0-9]|1[0-3]):[0-5][0-9]|14:00))?',
+  String.raw`^-?(?:[1-9]\d{3,}|0\d{3})` +
+    String.raw`-(?:0[1-9]|1[0-2])` +
+    String.raw`-(?:0[1-9]|[12]\d|3[01])` +
+    String.raw`T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?|24:00:00(?:\.0+)?)` +
+    String.raw`(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))?$`,
 );
 
 /**
@@ -158,24 +160,44 @@ function assertCredentialContext(credential: VerifiableCredential): void {
   }
 }
 
-/**
- * Validates a Verifiable Credential (VC) based on a set of rules.
- * Throws an error if any validation check fails.
- *
- * @param {T} credential - The Verifiable Credential object.
- * @param {string|Date} [now=new Date()] - The current date/time, used for validation.
- * @param {'sign' | 'verify'} [mode='verify'] - The mode of operation, either `sign` or `verify`.
- * @throws {Error} If any validation rule is violated.
- */
-export function _checkCredential<T extends VerifiableCredential>(
-  credential: T,
-  now = new Date(),
-  mode: 'sign' | 'verify' = 'verify',
-): void {
-  if (typeof now === 'string') {
-    now = new Date(now);
-  }
+type CheckMode = 'sign' | 'verify';
 
+const STATUS_LIST_CREDENTIAL_TYPES = ['BitstringStatusListCredential', 'StatusList2021Credential'];
+
+/**
+ * Throws if the property has more than one value.
+ */
+function assertSingleValue(credential: VerifiableCredential, prop: string): void {
+  if (jsonld.getValues(credential, prop).length > 1) {
+    throw new Error(`"${prop}" property can only have one value.`);
+  }
+}
+
+/**
+ * Warns if the credential has expired (verify mode only).
+ */
+function warnIfExpired(expiry: string, now: Date, mode: CheckMode): void {
+  if (mode === 'verify' && now > new Date(expiry)) {
+    console.warn('Credential has expired.');
+    // throw new Error('Credential has expired.');
+  }
+}
+
+/**
+ * Throws if the current date is before the given start date (verify mode only).
+ */
+function assertNotBefore(prop: string, value: string, now: Date, mode: CheckMode): void {
+  if (mode === 'verify' && now < new Date(value)) {
+    throw new Error(
+      `The current date time (${now.toISOString()}) is before the ` + `"${prop}" (${value}).`,
+    );
+  }
+}
+
+/**
+ * Validates the '@context' and 'type' fields.
+ */
+function _checkContextAndType(credential: VerifiableCredential): void {
   // Check the first element of the '@context' field in the credential
   if (jsonld.getValues(credential, '@context').length < 1) {
     throw new Error('"@context" property is required.');
@@ -189,17 +211,16 @@ export function _checkCredential<T extends VerifiableCredential>(
   if (!jsonld.getValues(credential, 'type').includes('VerifiableCredential')) {
     throw new Error('"type" must include `VerifiableCredential`.');
   }
+}
 
-  // Check the credentialSubject field
-  _checkCredentialSubjects(credential);
-
-  // Check if the issuer field exists and validate for uniqueness and URL format
+/**
+ * Validates the issuer field exists, is unique and is a URL.
+ */
+function _checkIssuer(credential: VerifiableCredential): void {
   if (!credential.issuer) {
     throw new Error('"issuer" property is required.');
   }
-  if (jsonld.getValues(credential, 'issuer').length > 1) {
-    throw new Error('"issuer" property can only have one value.');
-  }
+  assertSingleValue(credential, 'issuer');
   if ('issuer' in credential) {
     const issuer = _getId(credential.issuer);
     if (!issuer) {
@@ -207,119 +228,136 @@ export function _checkCredential<T extends VerifiableCredential>(
     }
     _validateUriId({ id: issuer, propertyName: 'issuer' });
   }
+}
+
+/**
+ * Validates v2.0 date fields: validFrom and validUntil are optional.
+ */
+function _checkV2Dates(credential: VerifiableCredential, now: Date, mode: CheckMode): void {
+  const hasValidFrom = 'validFrom' in credential;
+  const hasValidUntil = 'validUntil' in credential;
+
+  if (hasValidFrom) {
+    assertDateString({ credential, prop: 'validFrom' });
+    assertSingleValue(credential, 'validFrom');
+  }
+
+  if (hasValidUntil) {
+    assertDateString({ credential, prop: 'validUntil' });
+    assertSingleValue(credential, 'validUntil');
+    warnIfExpired(credential.validUntil, now, mode);
+  }
+
+  // Validate temporal relationship between validFrom and validUntil
+  if (
+    hasValidFrom &&
+    hasValidUntil &&
+    new Date(credential.validFrom) > new Date(credential.validUntil)
+  ) {
+    throw new Error('validFrom must be temporally the same or earlier than validUntil');
+  }
+
+  // Check if the current date is before the validFrom date during verification
+  if (credential.validFrom) {
+    assertNotBefore('validFrom', credential.validFrom, now, mode);
+  }
+}
+
+/**
+ * Validates v1.1 date fields: issuanceDate is required, expirationDate is optional.
+ */
+function _checkV1Dates(credential: VerifiableCredential, now: Date, mode: CheckMode): void {
+  if (!credential.issuanceDate) {
+    throw new Error('"issuanceDate" property is required.');
+  }
+  assertDateString({ credential, prop: 'issuanceDate' });
+  assertSingleValue(credential, 'issuanceDate');
+
+  if ('expirationDate' in credential) {
+    assertDateString({ credential, prop: 'expirationDate' });
+    warnIfExpired(credential.expirationDate, now, mode);
+  }
+
+  // Check if the current date is before the issuance date during verification
+  assertNotBefore('issuanceDate', credential.issuanceDate, now, mode);
+}
+
+/**
+ * Validates proof field for presence and type during verification.
+ */
+function _checkProofForVerify(credential: VerifiableCredential): void {
+  if (!credential.proof) {
+    throw new Error('"proof" property is required.');
+  }
+  assertSingleValue(credential, 'proof');
+  const proofType = jsonld.getValues(credential, 'proof')[0].type as ProofType;
+  if (!proofTypeMapping[proofType]) {
+    throw new Error('"proof" type is not of BbsBlsSignature2020.');
+  }
+}
+
+/**
+ * Ensures the proof and id fields are absent when signing.
+ */
+function _checkFieldsForSign(credential: VerifiableCredential): void {
+  if (credential.proof) {
+    throw new Error('"proof" property is already there.');
+  }
+
+  // The "id" is generated programmatically later on, except for status list credentials which require it
+  const isStatusListCredential = credential.type?.some((type: string) =>
+    STATUS_LIST_CREDENTIAL_TYPES.includes(type),
+  );
+  if (credential.id && !isStatusListCredential) {
+    throw new Error('"id" is a defined field and should not be set by the user.');
+  }
+}
+
+/**
+ * Validates that certain fields, if present, are objects with a type property.
+ */
+function _checkTypedFields(credential: VerifiableCredential): void {
+  for (const prop of mustHaveType) {
+    if (!(prop in credential)) continue;
+    const values = Array.isArray(credential[prop]) ? credential[prop] : [credential[prop]];
+    values.forEach((entry: object) => _checkTypedObject(entry, prop));
+  }
+}
+
+/**
+ * Validates a Verifiable Credential (VC) based on a set of rules.
+ * Throws an error if any validation check fails.
+ *
+ * @param {T} credential - The Verifiable Credential object.
+ * @param {string|Date} [now=new Date()] - The current date/time, used for validation.
+ * @param {'sign' | 'verify'} [mode='verify'] - The mode of operation, either `sign` or `verify`.
+ * @throws {Error} If any validation rule is violated.
+ */
+export function _checkCredential<T extends VerifiableCredential>(
+  credential: T,
+  now = new Date(),
+  mode: CheckMode = 'verify',
+): void {
+  if (typeof now === 'string') {
+    now = new Date(now);
+  }
+
+  _checkContextAndType(credential);
+  _checkCredentialSubjects(credential);
+  _checkIssuer(credential);
 
   // Validate date fields - support both v1.1 and v2.0 formats
-  const firstContext = getFirstContext(credential);
-  const isV2 = firstContext === CredentialContextVersion.v2;
-
-  if (isV2) {
+  if (getFirstContext(credential) === CredentialContextVersion.v2) {
     _checkCredentialSchemas(credential);
-
-    // v2.0 format: validFrom is optional, validUntil is optional
-    if ('validFrom' in credential) {
-      assertDateString({ credential, prop: 'validFrom' });
-      if (jsonld.getValues(credential, 'validFrom').length > 1) {
-        throw new Error('"validFrom" property can only have one value.');
-      }
-    }
-
-    if ('validUntil' in credential) {
-      assertDateString({ credential, prop: 'validUntil' });
-      if (jsonld.getValues(credential, 'validUntil').length > 1) {
-        throw new Error('"validUntil" property can only have one value.');
-      }
-
-      if (mode === 'verify') {
-        if (now > new Date(credential.validUntil)) {
-          console.warn('Credential has expired.');
-          // throw new Error('Credential has expired.');
-        }
-      }
-    }
-    // Validate temporal relationship between validFrom and validUntil
-    if ('validFrom' in credential && 'validUntil' in credential) {
-      const validFromDate = new Date(credential.validFrom);
-      const validUntilDate = new Date(credential.validUntil);
-
-      if (validFromDate > validUntilDate) {
-        throw new Error('validFrom must be temporally the same or earlier than validUntil');
-      }
-    }
-
-    // Check if the current date is before the validFrom date during verification
-    if (mode === 'verify' && credential.validFrom) {
-      const validFromDate = new Date(credential.validFrom);
-      if (now < validFromDate) {
-        throw new Error(
-          `The current date time (${now.toISOString()}) is before the ` +
-            `"validFrom" (${credential.validFrom}).`,
-        );
-      }
-    }
+    _checkV2Dates(credential, now, mode);
   } else {
-    // v1.1 format: issuanceDate is required
-    if (!credential.issuanceDate) {
-      throw new Error('"issuanceDate" property is required.');
-    }
-    assertDateString({ credential, prop: 'issuanceDate' });
-
-    // Ensure issuanceDate has only one value
-    if (jsonld.getValues(credential, 'issuanceDate').length > 1) {
-      throw new Error('"issuanceDate" property can only have one value.');
-    }
-
-    // Optionally validate expirationDate field if it exists
-    if ('expirationDate' in credential) {
-      assertDateString({ credential, prop: 'expirationDate' });
-      if (mode === 'verify') {
-        if (now > new Date(credential.expirationDate)) {
-          console.warn('Credential has expired.');
-          // throw new Error('Credential has expired.');
-        }
-      }
-    }
-
-    // Check if the current date is before the issuance date during verification
-    if (mode === 'verify') {
-      const issuanceDate = new Date(credential.issuanceDate);
-      if (now < issuanceDate) {
-        throw new Error(
-          `The current date time (${now.toISOString()}) is before the ` +
-            `"issuanceDate" (${credential.issuanceDate}).`,
-        );
-      }
-    }
+    _checkV1Dates(credential, now, mode);
   }
 
-  // Validate proof field for presence and type during verification
   if (mode === 'verify') {
-    if (!credential.proof) {
-      throw new Error('"proof" property is required.');
-    }
-    if (jsonld.getValues(credential, 'proof').length > 1) {
-      throw new Error('"proof" property can only have one value.');
-    }
-    // check proof type
-    const proofType = jsonld.getValues(credential, 'proof')[0].type as ProofType;
-    if (!proofTypeMapping[proofType]) {
-      throw new Error('"proof" type is not of BbsBlsSignature2020.');
-    }
-  }
-
-  // Ensure the proof and id field is absent when signing
-  if (mode === 'sign') {
-    if (credential.proof) {
-      throw new Error('"proof" property is already there.');
-    }
-
-    // The "id" is generated programmatically later on, except for status list credentials which require it
-    const isStatusListCredential = credential.type?.some(
-      (type: string) =>
-        type === 'BitstringStatusListCredential' || type === 'StatusList2021Credential',
-    );
-    if (credential.id && !isStatusListCredential) {
-      throw new Error('"id" is a defined field and should not be set by the user.');
-    }
+    _checkProofForVerify(credential);
+  } else {
+    _checkFieldsForSign(credential);
   }
 
   // Validate the credentialStatus field FORMAT only when signing. At verify time the
@@ -332,17 +370,7 @@ export function _checkCredential<T extends VerifiableCredential>(
     assertCredentialStatuses(credential, mode);
   }
 
-  // Validate that certain fields, if present, are objects with a type property
-  for (const prop of mustHaveType) {
-    if (prop in credential) {
-      const _value = credential[prop];
-      if (Array.isArray(_value)) {
-        _value.forEach((entry) => _checkTypedObject(entry, prop));
-        continue;
-      }
-      _checkTypedObject(_value, prop);
-    }
-  }
+  _checkTypedFields(credential);
 }
 
 /**
@@ -439,7 +467,7 @@ function _checkCredentialSchema(schema: CredentialSchema): void {
   // Validate credentialSchema if present
 
   if (typeof schema !== 'object' || schema === null) {
-    throw new Error('credentialSchema must be an object');
+    throw new TypeError('credentialSchema must be an object');
   }
 
   if (!schema.id) {
@@ -449,14 +477,14 @@ function _checkCredentialSchema(schema: CredentialSchema): void {
   }
 
   if (typeof schema.id !== 'string') {
-    throw new Error('credentialSchema id property must be a URL string');
+    throw new TypeError('credentialSchema id property must be a URL string');
   }
 
   // Basic URL validation for schema id
   try {
     new URL(schema.id);
   } catch (e) {
-    throw new Error('credentialSchema id property must be a valid URL');
+    throw new Error('credentialSchema id property must be a valid URL', { cause: e });
   }
 }
 
@@ -510,8 +538,7 @@ export function _validateUriId({ id, propertyName }: { id: string; propertyName:
   try {
     parsed = new URL(id);
   } catch (e) {
-    const error = new Error(`"${propertyName}" must be a URI: "${id}".`);
-    throw error;
+    throw new Error(`"${propertyName}" must be a URI: "${id}".`, { cause: e });
   }
 
   if (!parsed.protocol) {
@@ -573,22 +600,19 @@ export const prefilCredentialId = (
     (type: string) =>
       type === 'BitstringStatusListCredential' || type === 'StatusList2021Credential',
   );
-  if (credential.id && isStatusListCredential) {
-    // Keep the existing id for status list credentials
-  } else {
+  // Keep the existing id for status list credentials; otherwise generate one.
+  const keepExistingId = credential.id && isStatusListCredential;
+  if (!keepExistingId) {
     // Use proper URI format for ECDSA-SD-2023 and BBS-2023
     // Use blank node format for BBS+ (maintains backward compatibility)
-    if (cryptoSuite === 'ecdsa-sd-2023' || cryptoSuite === 'bbs-2023') {
-      credential.id = `urn:uuid:${uuidv7()}`;
-    } else {
-      credential.id = `urn:bnid:_:${uuidv7()}`;
-    }
+    const usesUriId = cryptoSuite === 'ecdsa-sd-2023' || cryptoSuite === 'bbs-2023';
+    credential.id = usesUriId ? `urn:uuid:${uuidv7()}` : `urn:bnid:_:${uuidv7()}`;
   }
 
   if (credential?.credentialStatus?.type === 'TransferableRecords') {
     credential.credentialStatus = {
       ...credential.credentialStatus,
-      tokenId: createHash('sha256').update(credential.id).digest('hex'),
+      tokenId: bytesToHex(sha256(credential.id)),
     };
   }
   return credential;
