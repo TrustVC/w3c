@@ -1,7 +1,7 @@
 import { omit } from 'lodash';
 import { describe, expect, it } from 'vitest';
 import { generateKeyPair } from './index';
-import { CryptoSuite, VerificationType } from '../../lib/types';
+import { CryptoSuite, GenerateKeyPairOptions, VerificationType } from '../../lib/types';
 
 describe('keyPair', () => {
   const seedBase58 = 'CxBwAH4ftdc9XkLhw7DkFAESxh3NEdetMyJXKrPiAKAX';
@@ -162,6 +162,28 @@ describe('keyPair', () => {
       expect(keyPair1.secretKeyMultibase).toBe(keyPair2.secretKeyMultibase);
       expect(keyPair1.publicKeyMultibase).toBe(keyPair2.publicKeyMultibase);
       expect(keyPair1.seedBase58).toBe(keyPair2.seedBase58);
+    });
+  });
+
+  describe('Random seed generation (no seed provided)', () => {
+    it.each([
+      ['Bls12381G2Key2020', VerificationType.Bls12381G2Key2020],
+      ['BBS2023', CryptoSuite.Bbs2023],
+    ])('should generate a fresh 32-byte random seed for %s', async (_, type) => {
+      const options1: GenerateKeyPairOptions = { type };
+      const options2: GenerateKeyPairOptions = { type };
+
+      const keyPair1 = await generateKeyPair(options1);
+      const keyPair2 = await generateKeyPair(options2);
+
+      // Seed is a 32-byte Uint8Array from a CSPRNG
+      expect(options1.seed).toBeInstanceOf(Uint8Array);
+      expect(options1.seed).toHaveLength(32);
+      expect(options2.seed).toHaveLength(32);
+
+      // Each call must get a different seed, and therefore different keys
+      expect(options1.seed).not.toEqual(options2.seed);
+      expect(keyPair1).not.toEqual(keyPair2);
     });
   });
 

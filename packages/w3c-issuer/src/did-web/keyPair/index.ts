@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import { randomBytes } from '@noble/hashes/utils';
 import { parseMultibase } from '../../lib';
 import {
   CryptoSuite,
@@ -42,7 +42,7 @@ const prepareSeed = async (keyPairOptions: GenerateKeyPairOptions): Promise<void
   if (!SEED_SUPPORTED_TYPES.includes(type)) return;
 
   const seed = seedBase58 ? await parseMultibase('z' + seedBase58) : undefined;
-  keyPairOptions.seed = seed ?? Uint8Array.from(crypto.randomBytes(32));
+  keyPairOptions.seed = seed ?? randomBytes(32);
 };
 
 /**

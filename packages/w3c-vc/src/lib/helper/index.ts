@@ -17,7 +17,8 @@ import {
   PrivateKeyPair,
   VerificationType,
 } from '@trustvc/w3c-issuer';
-import { createHash } from 'crypto';
+import { sha256 } from '@noble/hashes/sha2';
+import { bytesToHex } from '@noble/hashes/utils';
 import * as jsonld from 'jsonld';
 import { v7 as uuidv7 } from 'uuid';
 import { assertCredentialStatuses } from '../sign/credentialStatus';
@@ -611,7 +612,7 @@ export const prefilCredentialId = (
   if (credential?.credentialStatus?.type === 'TransferableRecords') {
     credential.credentialStatus = {
       ...credential.credentialStatus,
-      tokenId: createHash('sha256').update(credential.id).digest('hex'),
+      tokenId: bytesToHex(sha256(credential.id)),
     };
   }
   return credential;
