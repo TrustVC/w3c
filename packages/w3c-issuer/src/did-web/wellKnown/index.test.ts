@@ -48,12 +48,12 @@ describe('wellKnown', () => {
       vi.restoreAllMocks();
     });
 
-    it('should fail to issueDID without any input', () => {
-      expect(issueDID({} as any)).rejects.toThrowError('Missing domain');
+    it('should fail to issueDID without any input', async () => {
+      await expect(issueDID({} as any)).rejects.toThrowError('Missing domain');
     });
 
-    it('should fail to issueDID with invalid domain', () => {
-      expect(
+    it('should fail to issueDID with invalid domain', async () => {
+      await expect(
         issueDID({ domain: 'invalidDomain', type: VerificationType.Bls12381G2Key2020 }),
       ).rejects.toThrowError('Invalid domain');
     });

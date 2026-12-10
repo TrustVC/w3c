@@ -28,6 +28,50 @@ const generateModernCryptosuite = async (
   }
 };
 
+// Only prepare seed for types that actually support/use seeds
+const SEED_SUPPORTED_TYPES: (VerificationType | CryptoSuite)[] = [
+  VerificationType.Bls12381G2Key2020, // Legacy BLS
+  CryptoSuite.Bbs2023, // Modern BBS-2023
+];
+
+/**
+ * Populate keyPairOptions.seed from seedBase58, or a random seed, for seed-supporting types
+ */
+const prepareSeed = async (keyPairOptions: GenerateKeyPairOptions): Promise<void> => {
+  const { type, seedBase58 } = keyPairOptions;
+  if (!SEED_SUPPORTED_TYPES.includes(type)) return;
+
+  const seed = seedBase58 ? await parseMultibase('z' + seedBase58) : undefined;
+  keyPairOptions.seed = seed ?? Uint8Array.from(crypto.randomBytes(32));
+};
+
+/**
+ * Generate legacy (VerificationType) key pair
+ */
+const generateLegacyKeyPair = async (
+  keyPairOptions: GenerateKeyPairOptions,
+): Promise<GeneratedKeyPair> => {
+  if (keyPairOptions.type === VerificationType.Bls12381G2Key2020) {
+    return await generateBls12381KeyPair(keyPairOptions);
+  }
+  throw new Error('Unsupported key pair type');
+};
+
+/**
+ * Verify provided private/public keys match the key pair generated from the seed
+ */
+const assertProvidedKeysMatch = (
+  { privateKeyBase58, publicKeyBase58 }: GenerateKeyPairOptions,
+  generatedKeyPair: DidWebGeneratedKeyPair,
+): void => {
+  if (privateKeyBase58 && privateKeyBase58 !== generatedKeyPair.privateKeyBase58) {
+    throw new Error('Private key does not match');
+  }
+  if (publicKeyBase58 && publicKeyBase58 !== generatedKeyPair.publicKeyBase58) {
+    throw new Error('Public key does not match');
+  }
+};
+
 /**
  * Generate key pair based on the type.
  * If seed is provided, it will be used to generate the key pair.
@@ -49,54 +93,22 @@ const generateModernCryptosuite = async (
 export const generateKeyPair = async (
   keyPairOptions: GenerateKeyPairOptions,
 ): Promise<GeneratedKeyPair> => {
-  const { type, seedBase58, privateKeyBase58, publicKeyBase58 } = keyPairOptions;
+  const { type, seedBase58 } = keyPairOptions;
 
   if (!type) {
     throw new Error('Invalid key pair type');
   }
 
-  let seed: Uint8Array | undefined;
+  await prepareSeed(keyPairOptions);
 
-  // Only prepare seed for types that actually support/use seeds
-  const seedSupportedTypes: (VerificationType | CryptoSuite)[] = [
-    VerificationType.Bls12381G2Key2020, // Legacy BLS
-    CryptoSuite.Bbs2023, // Modern BBS-2023
-  ];
-
-  if (seedSupportedTypes.includes(type)) {
-    if (seedBase58) {
-      seed = await parseMultibase('z' + seedBase58);
-    }
-    keyPairOptions.seed = seed ?? Uint8Array.from(crypto.randomBytes(32));
-  }
-
-  let generatedKeyPair: GeneratedKeyPair;
-
-  // Check if it's a modern cryptosuite
-  if (Object.values(CryptoSuite).includes(type as CryptoSuite)) {
-    generatedKeyPair = await generateModernCryptosuite(type as CryptoSuite, keyPairOptions);
-  } else {
-    // Legacy key pair generation
-    switch (type) {
-      case VerificationType.Ed25519VerificationKey2018:
-        throw new Error('Unsupported key pair type');
-      case VerificationType.Bls12381G2Key2020:
-        generatedKeyPair = await generateBls12381KeyPair(keyPairOptions);
-        break;
-      default:
-        throw new Error('Unsupported key pair type');
-    }
-  }
+  // Modern cryptosuites vs legacy key pair generation
+  const generatedKeyPair = Object.values(CryptoSuite).includes(type as CryptoSuite)
+    ? await generateModernCryptosuite(type as CryptoSuite, keyPairOptions)
+    : await generateLegacyKeyPair(keyPairOptions);
 
   // If seed is provided, validate against provided keys (legacy format only)
   if (seedBase58 && type === VerificationType.Bls12381G2Key2020) {
-    generatedKeyPair = generatedKeyPair as DidWebGeneratedKeyPair;
-    if (privateKeyBase58 && privateKeyBase58 !== generatedKeyPair.privateKeyBase58) {
-      throw new Error('Private key does not match');
-    }
-    if (publicKeyBase58 && publicKeyBase58 !== generatedKeyPair.publicKeyBase58) {
-      throw new Error('Public key does not match');
-    }
+    assertProvidedKeysMatch(keyPairOptions, generatedKeyPair as DidWebGeneratedKeyPair);
   }
 
   return generatedKeyPair;

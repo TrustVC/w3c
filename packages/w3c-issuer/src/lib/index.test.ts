@@ -3,20 +3,20 @@ import { getDomain } from '.';
 
 describe('index', () => {
   describe('getDomain', () => {
-    it('should return domain name, strip protocol', () => {
-      const domain = 'https://example.com/';
-      const result = getDomain(domain);
-      expect(result).toBe('example.com');
-    });
-    it('should return domain name, strip protocol and query', () => {
-      const domain = 'https://example.com/part/index?id=123';
-      const result = getDomain(domain);
-      expect(result).toBe('example.com/part/index');
-    });
-    it('should return domain name, strip protocol, hash and query', () => {
-      const domain = 'https://example.com/part/index?id=123#1';
-      const result = getDomain(domain);
-      expect(result).toBe('example.com/part/index');
+    it.each([
+      ['strip protocol', 'https://example.com/', 'example.com'],
+      [
+        'strip protocol and query',
+        'https://example.com/part/index?id=123',
+        'example.com/part/index',
+      ],
+      [
+        'strip protocol, hash and query',
+        'https://example.com/part/index?id=123#1',
+        'example.com/part/index',
+      ],
+    ])('should return domain name, %s', (_, domain, expected) => {
+      expect(getDomain(domain)).toBe(expected);
     });
   });
 });

@@ -1,4 +1,4 @@
-import path from 'path';
+import path from 'node:path';
 import yargs from 'yargs';
 
 export const command = 'credential-status';

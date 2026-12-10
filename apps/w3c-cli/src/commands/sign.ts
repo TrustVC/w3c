@@ -3,6 +3,7 @@ import { signCredential, VerifiableCredential } from '@trustvc/w3c-vc';
 import chalk from 'chalk';
 import inquirer from 'inquirer';
 import { CredentialQuestionType, KeyPairQuestionType, QuestionType } from '../types';
+import { getErrorMessage } from '../errors';
 import { isDirectoryValid, readJsonFile, writeFile } from '../utils';
 
 export const command = 'sign';
@@ -52,9 +53,9 @@ export const handler = async () => {
     if (!signedCredential) return;
 
     // Save the signed credential
-    await saveSignedCredential(signedCredential, outputPath);
+    saveSignedCredential(signedCredential, outputPath);
   } catch (err: unknown) {
-    console.error(chalk.red(`Error: ${err instanceof Error ? err.message : err}`));
+    console.error(chalk.red(`Error: ${getErrorMessage(err)}`));
   }
 };
 
@@ -73,7 +74,7 @@ export const signCredentialWithKeyPair = async (
 };
 
 // Save the signed credential to the specified output path
-export const saveSignedCredential = async (
+export const saveSignedCredential = (
   signedCredential: VerifiableCredential,
   outputPath: string,
 ) => {
@@ -82,7 +83,7 @@ export const saveSignedCredential = async (
     writeFile(filePath, signedCredential);
     console.log(chalk.green(`Signed credential saved successfully to ${filePath}`));
   } catch (err) {
-    throw new Error(`Unable to save signed credential to ${filePath}`);
+    throw new Error(`Unable to save signed credential to ${filePath}`, { cause: err });
   }
 };
 

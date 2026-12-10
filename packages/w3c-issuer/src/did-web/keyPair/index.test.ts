@@ -106,7 +106,7 @@ describe('keyPair', () => {
       ).rejects.toThrowError('Private key does not match');
     });
 
-    it('should fail to generateKeyPair with valid type, seed and invalid privateKey', async () => {
+    it('should fail to generateKeyPair with valid type, seed and invalid publicKey', async () => {
       await expect(
         generateKeyPair({
           type: VerificationType.Bls12381G2Key2020,

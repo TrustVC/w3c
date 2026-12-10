@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - uses: nrwl/nx-set-shas@v4
 
       - run: npx nx affected -t test
@@ -52,7 +52,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - uses: nrwl/nx-set-shas@v4
 
       - run: npx nx affected -t build

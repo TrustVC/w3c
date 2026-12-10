@@ -191,7 +191,7 @@ describe('sign', () => {
         throw new Error('Save error');
       });
 
-      await expect(saveSignedCredential(signedCredential, outputPath)).rejects.toThrowError(
+      expect(() => saveSignedCredential(signedCredential, outputPath)).toThrowError(
         'Unable to save signed credential to ./signed_vc.json',
       );
     });

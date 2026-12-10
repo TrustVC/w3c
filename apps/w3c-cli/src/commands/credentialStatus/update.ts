@@ -9,6 +9,7 @@ import {
 import { signCredential } from '@trustvc/w3c-vc';
 import chalk from 'chalk';
 import { CredentialStatusQuestionType } from '../../types';
+import { getErrorMessage } from '../../errors';
 import { isDirectoryValid, readJsonFile } from '../../utils';
 import { saveSignedCredentialStatus } from './create';
 
@@ -27,7 +28,7 @@ export const handler = async () => {
 
     saveSignedCredentialStatus(signedCSVC, answers.outputPath);
   } catch (err: unknown) {
-    console.error(chalk.red(`Error: ${err instanceof Error ? err.message : err}`));
+    console.error(chalk.red(`Error: ${getErrorMessage(err)}`));
   }
 };
 
