@@ -313,6 +313,9 @@ export function _checkCredential<T extends VerifiableCredential>(
     }
 
     // The "id" is generated programmatically later on, except for status list credentials which require it
+    if (credential.id === null) {
+      throw new Error('"id" must be a single URL string; null is not allowed.');
+    }
     const isStatusListCredential = credential.type?.some(
       (type: string) =>
         type === 'BitstringStatusListCredential' || type === 'StatusList2021Credential',
