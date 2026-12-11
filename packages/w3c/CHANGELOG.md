@@ -1,3 +1,10 @@
+## [2.6.3](https://github.com/TrustVC/w3c/compare/@trustvc/w3c@2.6.2...@trustvc/w3c@2.6.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **w3c-vc:** reject explicit null credential id when signing ([#119](https://github.com/TrustVC/w3c/issues/119)) ([310b0e8](https://github.com/TrustVC/w3c/commit/310b0e81b6a5f734a97845a9d4c2862cfa7098da))
+
 ## [2.6.2](https://github.com/TrustVC/w3c/compare/@trustvc/w3c@2.6.1...@trustvc/w3c@2.6.2) (2026-12-04)
 
 
