@@ -38,13 +38,18 @@ if (!TOKEN) {
   process.exit(1);
 }
 
+// Strip control characters (CR/LF, ANSI escapes, etc.) from external values before logging,
+// so a server response or CLI argument can't forge log lines or inject terminal sequences.
+// eslint-disable-next-line no-control-regex
+const forLog = (value) => String(value).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ');
+
 const api = async (path, params) => {
   const url = new URL(`${HOST}${path}`);
   Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, v));
   const res = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` } });
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`${res.status} ${res.statusText} for ${url.pathname}: ${body.slice(0, 500)}`);
+    const body = forLog((await res.text()).slice(0, 500));
+    throw new Error(`${res.status} ${forLog(res.statusText)} for ${url.pathname}: ${body}`);
   }
   return res.json();
 };
@@ -55,7 +60,7 @@ let isSonarCloud;
 try {
   isSonarCloud = new URL(HOST).hostname === 'sonarcloud.io';
 } catch {
-  console.error(`Error: invalid host URL "${HOST}".`);
+  console.error(`Error: invalid host URL "${forLog(HOST)}".`);
   process.exit(1);
 }
 const orgParam = isSonarCloud ? ORG : undefined;
@@ -69,7 +74,7 @@ const listProjects = async () => {
       ps: 500,
       p: page,
     });
-    data.components.forEach((c) => console.log(`${c.key}\t${c.name}`));
+    data.components.forEach((c) => console.log(`${forLog(c.key)}\t${forLog(c.name)}`));
     if (page * data.paging.pageSize >= data.paging.total) break;
     page++;
   }
@@ -103,7 +108,7 @@ const fetchAllIssues = async () => {
   process.stderr.write('\n');
   if (total > MAX_RESULTS) {
     console.warn(
-      `Warning: ${total} issues found, but the API only returns the first ${MAX_RESULTS}.`,
+      `Warning: ${forLog(total)} issues found, but the API only returns the first ${MAX_RESULTS}.`,
     );
   }
   return { issues, rules, total };
@@ -116,8 +121,8 @@ const fileOf = (i) => i.component.split(':').slice(1).join(':') || i.component;
 // Escape backslashes first so an input ending in "\" can't turn our "\|" back into a bare pipe.
 const esc = (s = '') =>
   String(s)
-    .replace(/\\/g, '\\\\')
-    .replace(/\|/g, String.raw`\|`)
+    .replaceAll('\\', String.raw`\\`)
+    .replaceAll('|', String.raw`\|`)
     .replace(/\r?\n/g, ' ');
 
 const countBy = (items, fn) =>
@@ -128,42 +133,57 @@ const toMarkdown = ({ issues, rules, total }) => {
   const issueUrl = (i) =>
     `${HOST}/project/issues?id=${encodeURIComponent(PROJECT)}&open=${encodeURIComponent(i.key)}`;
 
-  lines.push(`# Sonar issues: ${PROJECT}`, '');
-  lines.push(`- Generated: ${new Date().toISOString()}`);
-  lines.push(`- Source: ${HOST}/project/issues?id=${encodeURIComponent(PROJECT)}`);
-  lines.push(`- Scope: ${INCLUDE_RESOLVED ? 'all issues' : 'open issues only'}`);
   const shownNote = issues.length < total ? ' (showing ' + issues.length + ')' : '';
-  lines.push(`- Total: ${total}${shownNote}`, '');
+  lines.push(
+    `# Sonar issues: ${PROJECT}`,
+    '',
+    `- Generated: ${new Date().toISOString()}`,
+    `- Source: ${HOST}/project/issues?id=${encodeURIComponent(PROJECT)}`,
+    `- Scope: ${INCLUDE_RESOLVED ? 'all issues' : 'open issues only'}`,
+    `- Total: ${total}${shownNote}`,
+    '',
+  );
 
   const sevCounts = [...countBy(issues, severityOf)].sort(
     ([a], [b]) => SEVERITY_ORDER.indexOf(a) - SEVERITY_ORDER.indexOf(b),
   );
-  lines.push('## Summary', '', '| Severity | Count |', '|---|---|');
-  sevCounts.forEach(([s, n]) => lines.push(`| ${s} | ${n} |`));
-  lines.push('', '| Type | Count |', '|---|---|');
-  [...countBy(issues, typeOf)].forEach(([t, n]) => lines.push(`| ${t} | ${n} |`));
-  lines.push('', '| Rule | Count |', '|---|---|');
-  [...countBy(issues, (i) => i.rule)]
-    .sort(([, a], [, b]) => b - a)
-    .forEach(([r, n]) => lines.push(`| ${esc(rules.get(r) ?? r)} (\`${r}\`) | ${n} |`));
-  lines.push('');
+  const typeCounts = [...countBy(issues, typeOf)];
+  const ruleCounts = [...countBy(issues, (i) => i.rule)].sort(([, a], [, b]) => b - a);
+  lines.push(
+    '## Summary',
+    '',
+    '| Severity | Count |',
+    '|---|---|',
+    ...sevCounts.map(([s, n]) => `| ${s} | ${n} |`),
+    '',
+    '| Type | Count |',
+    '|---|---|',
+    ...typeCounts.map(([t, n]) => `| ${t} | ${n} |`),
+    '',
+    '| Rule | Count |',
+    '|---|---|',
+    ...ruleCounts.map(([r, n]) => `| ${esc(rules.get(r) ?? r)} (\`${r}\`) | ${n} |`),
+    '',
+    '## Issues by file',
+    '',
+  );
 
-  lines.push('## Issues by file', '');
   const byFile = new Map();
   issues.forEach((i) => byFile.set(fileOf(i), [...(byFile.get(fileOf(i)) ?? []), i]));
+  const issueRow = (i) =>
+    `| ${i.line ?? '-'} | ${severityOf(i)} | ${typeOf(i)} | [${esc(i.message)}](${issueUrl(i)}) | \`${i.rule}\` | ${i.issueStatus ?? i.status} | ${i.effort ?? '-'} |`;
   [...byFile.keys()]
     .sort((a, b) => a.localeCompare(b))
     .forEach((file) => {
       const fileIssues = byFile.get(file).sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
-      lines.push(`### \`${file}\` (${fileIssues.length})`, '');
-      lines.push('| Line | Severity | Type | Message | Rule | Status | Effort |');
-      lines.push('|---|---|---|---|---|---|---|');
-      fileIssues.forEach((i) => {
-        lines.push(
-          `| ${i.line ?? '-'} | ${severityOf(i)} | ${typeOf(i)} | [${esc(i.message)}](${issueUrl(i)}) | \`${i.rule}\` | ${i.issueStatus ?? i.status} | ${i.effort ?? '-'} |`,
-        );
-      });
-      lines.push('');
+      lines.push(
+        `### \`${file}\` (${fileIssues.length})`,
+        '',
+        '| Line | Severity | Type | Message | Rule | Status | Effort |',
+        '|---|---|---|---|---|---|---|',
+        ...fileIssues.map(issueRow),
+        '',
+      );
     });
 
   return lines.join('\n');
