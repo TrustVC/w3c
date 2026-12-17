@@ -308,6 +308,9 @@ function _checkFieldsForSign(credential: VerifiableCredential): void {
   }
 
   // The "id" is generated programmatically later on, except for status list credentials which require it
+  if (credential.id === null) {
+    throw new Error('"id" must be a single URL string; null is not allowed.');
+  }
   const isStatusListCredential = credential.type?.some((type: string) =>
     STATUS_LIST_CREDENTIAL_TYPES.has(type),
   );
