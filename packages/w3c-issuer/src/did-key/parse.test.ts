@@ -43,7 +43,7 @@ describe('did:key parse', () => {
       expect(info.keyType).toBe('P-256');
       expect(info.publicKeyMultibase).toBe(P256_PUBLIC_KEY_MULTIBASE);
       expect(info.verificationMethodId).toBe(`${did}#${P256_PUBLIC_KEY_MULTIBASE}`);
-      expect(info.publicKey.length).toBe(33); // P-256 compressed
+      expect(info.publicKey).toHaveLength(33); // P-256 compressed
     });
 
     it('parses a BLS12-381 G2 did:key (zUC7 prefix)', () => {
@@ -51,7 +51,7 @@ describe('did:key parse', () => {
       const info = parseDidKey(did);
       expect(info.keyType).toBe('Bls12381G2');
       expect(info.publicKeyMultibase).toBe(BLS_PUBLIC_KEY_MULTIBASE);
-      expect(info.publicKey.length).toBe(96); // BLS12-381 G2 compressed
+      expect(info.publicKey).toHaveLength(96); // BLS12-381 G2 compressed
     });
 
     it('parses a did:key URL with fragment and strips it from `did`', () => {

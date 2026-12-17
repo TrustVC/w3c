@@ -216,7 +216,7 @@ describe('did', () => {
     it('should write files successfully', async () => {
       const consoleLogSpy = vi.spyOn(console, 'log');
 
-      await saveIssuedDid(
+      saveIssuedDid(
         {
           wellKnownDid: null,
           didKeyPairs: null,
@@ -239,7 +239,7 @@ describe('did', () => {
         throw new Error();
       });
 
-      await expect(saveIssuedDid({} as any, '.')).rejects.toThrowError(
+      expect(() => saveIssuedDid({} as any, '.')).toThrowError(
         'Unable to write file to ./wellknown.json',
       );
     });

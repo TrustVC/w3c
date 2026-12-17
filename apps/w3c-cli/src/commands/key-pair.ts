@@ -3,6 +3,7 @@ import type { GeneratedKeyPair, GenerateKeyPairOptions } from '@trustvc/w3c-issu
 import { generateKeyPair, VerificationType } from '@trustvc/w3c-issuer';
 import chalk from 'chalk';
 import { GenerateInput } from '../types';
+import { getErrorMessage } from '../errors';
 import { isDirectoryValid, writeFile } from '../utils';
 
 export const command = 'key-pair';
@@ -15,7 +16,7 @@ export const handler = async () => {
 
     await generateAndSaveKeyPair(answers);
   } catch (err: unknown) {
-    console.error(chalk.red(`Error: ${err instanceof Error ? err.message : err}`));
+    console.error(chalk.red(`Error: ${getErrorMessage(err)}`));
   }
 };
 

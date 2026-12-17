@@ -13,14 +13,14 @@ describe('query', () => {
       );
     });
 
-    it('should queryDidDocument with valid did', async () => {
+    it('should queryDidDocument with valid did and no published did document', async () => {
       const domain = 'https://www.google.com';
       const { did, wellKnownDid } = await queryDidDocument({ domain });
-      expect(wellKnownDid).toBe(null);
+      expect(wellKnownDid).toBeNull();
       expect(did).toBe('did:web:www.google.com');
     });
 
-    it('should queryDidDocument with valid did', async () => {
+    it('should queryDidDocument with valid did and published did document', async () => {
       const domain = 'https://trustvc.github.io/did/1';
       const { did, wellKnownDid } = await queryDidDocument({ domain });
       expect(wellKnownDid).toMatchInlineSnapshot(`

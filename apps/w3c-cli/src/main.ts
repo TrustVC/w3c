@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import path from 'path';
+import path from 'node:path';
 import yargs from 'yargs';
 import chalk from 'chalk';
 import { hideBin } from 'yargs/helpers';
@@ -14,4 +14,5 @@ yargs(hideBin(process.argv))
     if (err) throw err; // preserve stack
     console.error(chalk.red('Error:', msg));
     console.error(yargs.help());
-  }).argv;
+  })
+  .parse();

@@ -67,8 +67,8 @@ export const getDomain = (domain: Readonly<string>): string | undefined => {
 
     // Return hostname with pathname if it exists and isn't just '/'
     return url.hostname + (url.pathname !== '/' ? url.pathname : '');
-  } catch (error) {
-    // If URL parsing fails, the domain is invalid
+  } catch {
+    // If URL parsing fails, the domain is invalid; callers only need "no valid domain"
     return undefined;
   }
 };

@@ -1,6 +1,6 @@
-import fs from 'fs';
+import fs from 'node:fs';
 
-export default function () {
+export default function updateDependenciesToPublishedVersion() {
   fs.readFile('package.json', 'utf8', (err, data) => {
     if (err) {
       console.error(err);
@@ -22,7 +22,6 @@ export default function () {
     fs.writeFile('package.json', JSON.stringify(pkg, null, 2), 'utf8', (err) => {
       if (err) {
         console.error(err);
-        return;
       }
     });
   });

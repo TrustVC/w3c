@@ -57,7 +57,9 @@ export const assertStatusListIndex = (statusListIndex: string): void => {
     isNumber(index, 'statusListIndex');
     isNonNegativeInteger(index, 'statusListIndex');
   } catch (err) {
-    throw new Error(`Invalid statusListIndex: Invalid Number: '${statusListIndex}'`);
+    throw new Error(`Invalid statusListIndex: Invalid Number: '${statusListIndex}'`, {
+      cause: err,
+    });
   }
 };
 
@@ -244,7 +246,9 @@ export const getValidFromDateFromCredentialStatusVC = async (url: string): Promi
   try {
     const signedCredentialStatusVC: SignedCredentialStatusVC = await fetchCredentialStatusVC(url);
     return signedCredentialStatusVC?.validFrom ?? defaultValidFrom;
-  } catch (err) {
+  } catch {
+    // validFrom is optional metadata: if the existing status VC can't be fetched (e.g. it hasn't
+    // been published yet), fall back to "now" rather than failing the whole operation.
     return defaultValidFrom;
   }
 };

@@ -1,5 +1,5 @@
 import { queryDidDocument } from '@trustvc/w3c-issuer';
-import { DocumentLoader, DocumentLoaderObject } from './types';
+import { Document, DocumentLoader, DocumentLoaderObject } from './types';
 // @ts-ignore: No types available for jsonld-signatures
 import jsonldSignatures from 'jsonld-signatures';
 import attachmentsContext from '../context/attachments-context.json';
@@ -26,7 +26,6 @@ import statusList2021V1 from '../context/status-list-2021-v1.json';
 import trContext from '../context/transferable-records-context.json';
 import obligationRecordsContext from '../context/obligation-records-context.json';
 import warehouseReceiptContext from '../context/warehouse-receipt.json';
-import { Document } from './types';
 
 export const DATA_INTEGRITY_V2_URL = 'https://w3id.org/security/data-integrity/v2';
 export const DID_V1_URL = 'https://www.w3.org/ns/did/v1';

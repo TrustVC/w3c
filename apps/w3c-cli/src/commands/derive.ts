@@ -2,6 +2,7 @@ import { ContextDocument, SignedVerifiableCredential, deriveCredential } from '@
 import chalk from 'chalk';
 import inquirer from 'inquirer';
 import { CredentialQuestionType, QuestionType, RevealQuestionType } from '../types';
+import { getErrorMessage } from '../errors';
 import { isDirectoryValid, readJsonFile, writeFile } from '../utils';
 
 export const command = 'derive';
@@ -51,9 +52,9 @@ export const handler = async () => {
     if (!derived) return;
 
     // Save the derived credential
-    await saveDerivedCredential(derived, outputPath);
+    saveDerivedCredential(derived, outputPath);
   } catch (err: unknown) {
-    console.error(chalk.red(`Error: ${err instanceof Error ? err.message : err}`));
+    console.error(chalk.red(`Error: ${getErrorMessage(err)}`));
   }
 };
 
@@ -73,7 +74,7 @@ export const derivedCredential = async (
 };
 
 // Save the derived credential to the specified output path
-export const saveDerivedCredential = async (
+export const saveDerivedCredential = (
   derivedCredential: SignedVerifiableCredential,
   outputPath: string,
 ) => {
@@ -82,7 +83,7 @@ export const saveDerivedCredential = async (
     writeFile(filePath, derivedCredential);
     console.log(chalk.green(`Derived credential saved successfully to ${filePath}`));
   } catch (err) {
-    throw new Error(`Unable to save derived credential to ${filePath}`);
+    throw new Error(`Unable to save derived credential to ${filePath}`, { cause: err });
   }
 };
 

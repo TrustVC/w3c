@@ -427,5 +427,29 @@ describe('generate', () => {
 
       expect(nextId).toBe(3);
     });
+
+    it('should ignore key ids that do not follow the keys-N format', () => {
+      const nextId = nextKeyId({
+        id: 'did:web:localhost.com',
+        verificationMethod: [
+          {
+            id: 'did:web:localhost.com#keys-2',
+            type: 'Multikey',
+            controller: 'did:web:localhost.com',
+          },
+          {
+            id: 'did:web:localhost.com#custom',
+            type: 'Multikey',
+            controller: 'did:web:localhost.com',
+          },
+        ],
+      });
+
+      expect(nextId).toBe(3);
+    });
+
+    it('should return 1 when there are no verification methods', () => {
+      expect(nextKeyId({ id: 'did:web:localhost.com' })).toBe(1);
+    });
   });
 });
