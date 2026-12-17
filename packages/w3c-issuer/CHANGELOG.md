@@ -1,3 +1,10 @@
+## [2.3.1](https://github.com/TrustVC/w3c/compare/@trustvc/w3c-issuer@2.3.0...@trustvc/w3c-issuer@2.3.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* resolve SonarQube issues across packages, CLI and scripts ([#120](https://github.com/TrustVC/w3c/issues/120)) ([61bb64c](https://github.com/TrustVC/w3c/commit/61bb64c719ef5949c4129c1b6dc7de5e774808b7))
+
 # [2.3.0](https://github.com/TrustVC/w3c/compare/@trustvc/w3c-issuer@2.2.0...@trustvc/w3c-issuer@2.3.0) (2026-07-27)
 
 
