@@ -151,18 +151,20 @@ const toMarkdown = ({ issues, rules, total }) => {
   lines.push('## Issues by file', '');
   const byFile = new Map();
   issues.forEach((i) => byFile.set(fileOf(i), [...(byFile.get(fileOf(i)) ?? []), i]));
-  [...byFile.keys()].sort().forEach((file) => {
-    const fileIssues = byFile.get(file).sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
-    lines.push(`### \`${file}\` (${fileIssues.length})`, '');
-    lines.push('| Line | Severity | Type | Message | Rule | Status | Effort |');
-    lines.push('|---|---|---|---|---|---|---|');
-    fileIssues.forEach((i) => {
-      lines.push(
-        `| ${i.line ?? '-'} | ${severityOf(i)} | ${typeOf(i)} | [${esc(i.message)}](${issueUrl(i)}) | \`${i.rule}\` | ${i.issueStatus ?? i.status} | ${i.effort ?? '-'} |`,
-      );
+  [...byFile.keys()]
+    .sort((a, b) => a.localeCompare(b))
+    .forEach((file) => {
+      const fileIssues = byFile.get(file).sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
+      lines.push(`### \`${file}\` (${fileIssues.length})`, '');
+      lines.push('| Line | Severity | Type | Message | Rule | Status | Effort |');
+      lines.push('|---|---|---|---|---|---|---|');
+      fileIssues.forEach((i) => {
+        lines.push(
+          `| ${i.line ?? '-'} | ${severityOf(i)} | ${typeOf(i)} | [${esc(i.message)}](${issueUrl(i)}) | \`${i.rule}\` | ${i.issueStatus ?? i.status} | ${i.effort ?? '-'} |`,
+        );
+      });
+      lines.push('');
     });
-    lines.push('');
-  });
 
   return lines.join('\n');
 };
