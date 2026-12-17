@@ -29,17 +29,17 @@ const generateModernCryptosuite = async (
 };
 
 // Only prepare seed for types that actually support/use seeds
-const SEED_SUPPORTED_TYPES: (VerificationType | CryptoSuite)[] = [
+const SEED_SUPPORTED_TYPES = new Set<VerificationType | CryptoSuite>([
   VerificationType.Bls12381G2Key2020, // Legacy BLS
   CryptoSuite.Bbs2023, // Modern BBS-2023
-];
+]);
 
 /**
  * Populate keyPairOptions.seed from seedBase58, or a random seed, for seed-supporting types
  */
 const prepareSeed = async (keyPairOptions: GenerateKeyPairOptions): Promise<void> => {
   const { type, seedBase58 } = keyPairOptions;
-  if (!SEED_SUPPORTED_TYPES.includes(type)) return;
+  if (!SEED_SUPPORTED_TYPES.has(type)) return;
 
   const seed = seedBase58 ? await parseMultibase('z' + seedBase58) : undefined;
   keyPairOptions.seed = seed ?? randomBytes(32);
