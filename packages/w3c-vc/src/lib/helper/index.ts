@@ -102,7 +102,7 @@ const mustHaveType = [
 // Anchored (^...$) with an escaped fractional-seconds dot to avoid super-linear backtracking.
 const dateRegex = new RegExp(
   String.raw`^-?(?:[1-9]\d{3,}|0\d{3})` +
-    String.raw`-(?:0[1-9]|1[0-2])` +
+    '-(?:0[1-9]|1[0-2])' +
     String.raw`-(?:0[1-9]|[12]\d|3[01])` +
     String.raw`T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?|24:00:00(?:\.0+)?)` +
     String.raw`(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))?$`,
@@ -162,7 +162,10 @@ function assertCredentialContext(credential: VerifiableCredential): void {
 
 type CheckMode = 'sign' | 'verify';
 
-const STATUS_LIST_CREDENTIAL_TYPES = ['BitstringStatusListCredential', 'StatusList2021Credential'];
+const STATUS_LIST_CREDENTIAL_TYPES = new Set([
+  'BitstringStatusListCredential',
+  'StatusList2021Credential',
+]);
 
 /**
  * Throws if the property has more than one value.
@@ -306,7 +309,7 @@ function _checkFieldsForSign(credential: VerifiableCredential): void {
 
   // The "id" is generated programmatically later on, except for status list credentials which require it
   const isStatusListCredential = credential.type?.some((type: string) =>
-    STATUS_LIST_CREDENTIAL_TYPES.includes(type),
+    STATUS_LIST_CREDENTIAL_TYPES.has(type),
   );
   if (credential.id && !isStatusListCredential) {
     throw new Error('"id" is a defined field and should not be set by the user.');
