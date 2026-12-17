@@ -50,7 +50,15 @@ const api = async (path, params) => {
 };
 
 // Only send `organization` to SonarCloud; self-hosted SonarQube rejects/ignores it.
-const orgParam = HOST.includes('sonarcloud.io') ? ORG : undefined;
+// Compare the parsed hostname exactly: a substring check would also match e.g. sonarcloud.io.evil.com.
+let isSonarCloud;
+try {
+  isSonarCloud = new URL(HOST).hostname === 'sonarcloud.io';
+} catch {
+  console.error(`Error: invalid host URL "${HOST}".`);
+  process.exit(1);
+}
+const orgParam = isSonarCloud ? ORG : undefined;
 
 const listProjects = async () => {
   let page = 1;
@@ -105,7 +113,12 @@ const SEVERITY_ORDER = ['BLOCKER', 'CRITICAL', 'HIGH', 'MAJOR', 'MEDIUM', 'MINOR
 const severityOf = (i) => i.impacts?.[0]?.severity ?? i.severity ?? 'UNKNOWN';
 const typeOf = (i) => i.impacts?.[0]?.softwareQuality ?? i.type ?? 'UNKNOWN';
 const fileOf = (i) => i.component.split(':').slice(1).join(':') || i.component;
-const esc = (s = '') => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+// Escape backslashes first so an input ending in "\" can't turn our "\|" back into a bare pipe.
+const esc = (s = '') =>
+  String(s)
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, String.raw`\|`)
+    .replace(/\r?\n/g, ' ');
 
 const countBy = (items, fn) =>
   items.reduce((acc, it) => acc.set(fn(it), (acc.get(fn(it)) ?? 0) + 1), new Map());
